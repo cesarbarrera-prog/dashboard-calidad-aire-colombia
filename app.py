@@ -195,6 +195,49 @@ h1, h2, h3, h4,
 .kpi-note {
     color: #43DBC8 !important;
 }
+
+/* CORRECCIÓN DEL DESPLEGABLE: ALCANCE E INTERPRETACIÓN */
+
+[data-testid="stExpander"] {
+    background: rgba(8, 32, 48, 0.94) !important;
+    border: 1px solid rgba(67, 219, 200, 0.45) !important;
+    border-radius: 12px !important;
+    overflow: hidden !important;
+}
+
+/* Encabezado del desplegable */
+[data-testid="stExpander"] summary,
+[data-testid="stExpander"] summary p,
+[data-testid="stExpander"] summary span {
+    background: rgba(8, 32, 48, 0.98) !important;
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+}
+
+/* Contenido interior */
+[data-testid="stExpander"] [data-testid="stExpanderDetails"] {
+    background: rgba(8, 32, 48, 0.94) !important;
+    color: #FFFFFF !important;
+}
+
+/* Texto de la explicación */
+[data-testid="stExpander"] [data-testid="stMarkdownContainer"] p {
+    color: #E5F2F5 !important;
+    line-height: 1.7 !important;
+}
+
+/* Recuadro informativo */
+[data-testid="stAlert"] {
+    background: rgba(20, 65, 78, 0.85) !important;
+    border: 1px solid rgba(67, 219, 200, 0.4) !important;
+    border-radius: 10px !important;
+    color: #FFFFFF !important;
+}
+
+[data-testid="stAlert"] p,
+[data-testid="stAlert"] span {
+    color: #FFFFFF !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
