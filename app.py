@@ -161,6 +161,40 @@ div[data-testid="stTabs"] button {
 hr {
     border-color: var(--borde);
 }
+
+/* TITULOS BLANCOS PARA FONDO OSCURO */
+
+h1, h2, h3, h4,
+[data-testid="stMarkdownContainer"] h1,
+[data-testid="stMarkdownContainer"] h2,
+[data-testid="stMarkdownContainer"] h3,
+[data-testid="stMarkdownContainer"] h4,
+[data-testid="stTabs"] button {
+    color: #FFFFFF !important;
+}
+
+/* TITULO PRINCIPAL */
+.hero h1 {
+    color: #FFFFFF !important;
+}
+
+/* TITULOS DE SECCIONES */
+[data-testid="stMarkdownContainer"] h2,
+[data-testid="stMarkdownContainer"] h3 {
+    font-weight: 750 !important;
+    letter-spacing: -0.4px;
+}
+
+/* TEXTO SECUNDARIO */
+[data-testid="stMarkdownContainer"] p {
+    color: #D5E6EB;
+}
+
+/* ACENTOS TURQUESA */
+.eyebrow,
+.kpi-note {
+    color: #43DBC8 !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
