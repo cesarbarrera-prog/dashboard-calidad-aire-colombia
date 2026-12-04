@@ -238,6 +238,105 @@ h1, h2, h3, h4,
 [data-testid="stAlert"] span {
     color: #FFFFFF !important;
 }
+
+/* ==========================================
+   CORRECCIÓN DE RECUADROS Y TEXTOS
+   ========================================== */
+
+/* Fondo del desplegable */
+[data-testid="stExpander"] {
+    background: rgba(8, 32, 48, 0.96) !important;
+    border: 1px solid rgba(67, 219, 200, 0.45) !important;
+    border-radius: 12px !important;
+    overflow: hidden !important;
+}
+
+/* Encabezado */
+[data-testid="stExpander"] summary,
+[data-testid="stExpander"] summary p,
+[data-testid="stExpander"] summary span {
+    background: #082030 !important;
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+}
+
+/* Interior del desplegable */
+[data-testid="stExpander"] [data-testid="stExpanderDetails"] {
+    background: #082030 !important;
+    color: #FFFFFF !important;
+}
+
+/* Eliminar fondos blancos de alertas */
+[data-testid="stExpander"] [data-testid="stAlert"],
+[data-testid="stExpander"] [data-testid="stAlert"] > div,
+[data-testid="stExpander"] [data-testid="stAlert"] > div > div {
+    background: #0B2939 !important;
+    background-color: #0B2939 !important;
+    border: none !important;
+    box-shadow: none !important;
+    color: #FFFFFF !important;
+}
+
+/* Texto informativo */
+[data-testid="stExpander"] [data-testid="stMarkdownContainer"] p,
+[data-testid="stExpander"] [data-testid="stAlert"] p,
+[data-testid="stExpander"] [data-testid="stAlert"] span {
+    color: #FFFFFF !important;
+    line-height: 1.7 !important;
+}
+
+/* Borde turquesa */
+[data-testid="stExpander"] [data-testid="stAlert"] {
+    border: 1px solid rgba(67, 219, 200, 0.35) !important;
+    border-radius: 10px !important;
+}
+
+# ==========================================
+# PERSONALIZACIÓN DE GRÁFICAS PLOTLY
+# ==========================================
+
+f.update_layout(
+    paper_bgcolor="rgba(0,0,0,0)",
+    plot_bgcolor="rgba(0,0,0,0)",
+
+    font=dict(
+        color="#FFFFFF",
+        family="Arial",
+        size=12
+    ),
+
+    title_font=dict(
+        color="#FFFFFF",
+        size=20
+    ),
+
+    xaxis=dict(
+        title_font=dict(color="#FFFFFF", size=13),
+        tickfont=dict(color="#FFFFFF", size=11),
+        gridcolor="rgba(255,255,255,0.15)",
+        zerolinecolor="rgba(255,255,255,0.25)"
+    ),
+
+    yaxis=dict(
+        title_font=dict(color="#FFFFFF", size=13),
+        tickfont=dict(color="#FFFFFF", size=11),
+        gridcolor="rgba(255,255,255,0.12)"
+    ),
+
+    hoverlabel=dict(
+        bgcolor="#123B4A",
+        font_color="#FFFFFF",
+        bordercolor="#43DBC8"
+    ),
+
+    legend=dict(
+        font=dict(color="#FFFFFF")
+    ),
+
+    margin=dict(l=20, r=20, t=45, b=35)
+)
+
+st.plotly_chart(f, use_container_width=True)
 </style>
 """, unsafe_allow_html=True)
 
