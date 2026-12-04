@@ -3,540 +3,544 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
-import numpy as np
-import re
-import unicodedata
-from pathlib import Path
 
-# ============================================================
+# ==========================================================
 # 1. CONFIGURACIÓN GENERAL
-# ============================================================
+# ==========================================================
 
 st.set_page_config(
-    page_title="Calidad del Aire | Colombia",
+    page_title="Observatorio Ambiental | Colombia",
     page_icon="🌎",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-ARCHIVO = "Calidad_del_Aire_en_Colombia_(Promedio_Anual)_20261204.csv"
-
-# Fondo fotográfico de ciudad
-FONDO = (
-    "https://images.unsplash.com/photo-1519501025264-65ba15a82390"
-    "?auto=format&fit=crop&w=2000&q=85"
+ARCHIVO_URL = (
+    "https://raw.githubusercontent.com/"
+    "cesarbarrera-prog/dashboard-calidad-aire-colombia/"
+    "main/Calidad_del_Aire_en_Colombia_(Promedio_Anual)_20261204.csv"
 )
 
-# ============================================================
-# 2. DISEÑO VISUAL
-# ============================================================
+AZUL = "#0878D1"
+TURQUESA = "#43DBC8"
+BLANCO = "#FFFFFF"
+FONDO = "#071C2B"
+PANEL = "#0B2939"
 
-st.markdown(f"""
+# ==========================================================
+# 2. DISEÑO VISUAL GENERAL
+# ==========================================================
+
+st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    /* Fondo general */
+    .stApp {
+        background:
+            radial-gradient(circle at 85% 10%,
+            rgba(16, 86, 105, 0.28), transparent 35%),
+            linear-gradient(135deg, #061725 0%, #0A2939 55%, #061725 100%);
+        color: #FFFFFF !important;
+    }
 
-html, body, [class*="css"] {{
-    font-family: 'Inter', sans-serif;
-}}
+    /* Área principal */
+    .main .block-container {
+        padding-top: 2rem;
+        padding-bottom: 3rem;
+        max-width: 1500px;
+    }
 
-.stApp {{
-    background:
-        linear-gradient(rgba(3, 19, 31, 0.91), rgba(3, 19, 31, 0.94)),
-        url("{FONDO}");
-    background-size: cover;
-    background-position: center;
-    background-attachment: fixed;
-    color: #ffffff;
-}}
+    /* Textos y títulos */
+    h1, h2, h3, h4, h5, h6,
+    p, label, span, li,
+    [data-testid="stMarkdownContainer"] {
+        color: #FFFFFF;
+    }
 
-[data-testid="stHeader"] {{
-    background: rgba(3, 19, 31, 0.75);
-}}
+    h1, h2, h3 {
+        font-weight: 750 !important;
+        letter-spacing: -0.4px;
+    }
 
-[data-testid="stSidebar"] {{
-    background: rgba(3, 22, 35, 0.97);
-    border-right: 1px solid #24566a;
-}}
+    /* Barra lateral */
+    [data-testid="stSidebar"] {
+        background: rgba(5, 23, 36, 0.98);
+        border-right: 1px solid rgba(67, 219, 200, 0.30);
+    }
 
-[data-testid="stSidebar"] * {{
-    color: #ffffff !important;
-}}
+    [data-testid="stSidebar"] * {
+        color: #FFFFFF !important;
+    }
 
-h1, h2, h3, h4, p, label, span, li {{
-    color: #ffffff;
-}}
+    /* Contenedores de indicadores */
+    div[data-testid="stMetric"] {
+        background: rgba(11, 41, 57, 0.90);
+        border: 1px solid rgba(67, 219, 200, 0.30);
+        border-radius: 15px;
+        padding: 18px;
+        box-shadow: 0 5px 18px rgba(0,0,0,0.18);
+    }
 
-.hero {{
-    background: linear-gradient(120deg, rgba(5, 35, 53, .96),
-    rgba(10, 66, 76, .91));
-    border: 1px solid rgba(48, 211, 195, .55);
-    border-radius: 22px;
-    padding: 35px;
-    margin: 20px 0 28px 0;
-    box-shadow: 0 10px 35px rgba(0,0,0,.25);
-}}
+    div[data-testid="stMetric"] label {
+        color: #B8D4DF !important;
+    }
 
-.hero-kicker {{
-    color: #43e6d1;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 3px;
-}}
+    div[data-testid="stMetric"] [data-testid="stMetricValue"] {
+        color: #FFFFFF !important;
+        font-weight: 800;
+    }
 
-.hero h1 {{
-    font-size: 34px;
-    font-weight: 800;
-    margin: 22px 0 15px 0;
-    color: #ffffff;
-}}
+    div[data-testid="stMetric"] [data-testid="stMetricDelta"] {
+        color: #43DBC8 !important;
+    }
 
-.hero p {{
-    color: #e4f3fa;
-    font-size: 14px;
-    line-height: 1.8;
-}}
+    /* Desplegables */
+    [data-testid="stExpander"] {
+        background: rgba(8, 32, 48, 0.96) !important;
+        border: 1px solid rgba(67, 219, 200, 0.45) !important;
+        border-radius: 12px !important;
+        overflow: hidden;
+    }
 
-.kpi {{
-    background: rgba(8, 39, 55, .93);
-    border: 1px solid #226174;
-    border-radius: 17px;
-    padding: 19px;
-    min-height: 105px;
-}}
+    [data-testid="stExpander"] summary,
+    [data-testid="stExpander"] summary p,
+    [data-testid="stExpander"] summary span {
+        background: #082030 !important;
+        color: #FFFFFF !important;
+        font-weight: 700 !important;
+    }
 
-.kpi-label {{
-    font-size: 11px;
-    color: #b9d8e5;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-}}
+    [data-testid="stExpander"] [data-testid="stExpanderDetails"] {
+        background: #082030 !important;
+    }
 
-.kpi-value {{
-    font-size: 29px;
-    color: #ffffff;
-    font-weight: 800;
-    margin-top: 8px;
-}}
+    /* Alertas y recuadros informativos */
+    [data-testid="stAlert"],
+    [data-testid="stAlert"] > div,
+    [data-testid="stAlert"] > div > div {
+        background: #0B2939 !important;
+        background-color: #0B2939 !important;
+        border: 1px solid rgba(67, 219, 200, 0.35) !important;
+        border-radius: 10px !important;
+        box-shadow: none !important;
+    }
 
-.section-title {{
-    color: #ffffff;
-    font-size: 23px;
-    font-weight: 800;
-    margin: 25px 0 14px 0;
-}}
+    [data-testid="stAlert"] p,
+    [data-testid="stAlert"] span {
+        color: #FFFFFF !important;
+    }
 
-div[data-baseweb="select"] > div {{
-    background-color: #f4f7fa !important;
-    color: #142b3a !important;
-    border-radius: 9px !important;
-}}
+    /* Pestañas */
+    [data-testid="stTabs"] button {
+        color: #FFFFFF !important;
+        font-weight: 650;
+    }
 
-div[data-baseweb="select"] input {{
-    color: #142b3a !important;
-}}
+    [data-testid="stTabs"] button[aria-selected="true"] {
+        color: #43DBC8 !important;
+        border-bottom-color: #43DBC8 !important;
+    }
 
-div[data-baseweb="select"] span {{
-    color: #142b3a !important;
-}}
+    /* Selectores y campos */
+    [data-baseweb="select"] > div {
+        background-color: #102F40 !important;
+        border-color: rgba(67, 219, 200, 0.35) !important;
+    }
 
-[data-baseweb="popover"] {{
-    background-color: #f4f7fa !important;
-}}
+    [data-baseweb="select"] * {
+        color: #FFFFFF !important;
+    }
 
-[data-baseweb="menu"] {{
-    background-color: #f4f7fa !important;
-}}
+    input, textarea {
+        color: #FFFFFF !important;
+        background-color: #102F40 !important;
+    }
 
-[data-baseweb="menu"] * {{
-    color: #142b3a !important;
-}}
+    /* Tabla */
+    [data-testid="stDataFrame"] {
+        border: 1px solid rgba(67, 219, 200, 0.25);
+        border-radius: 10px;
+    }
 
-.stTabs [data-baseweb="tab-list"] {{
-    gap: 20px;
-    border-bottom: 1px solid #527080;
-}}
+    /* Botones */
+    .stDownloadButton button,
+    .stButton button {
+        background: #0878D1 !important;
+        color: #FFFFFF !important;
+        border: 1px solid #43DBC8 !important;
+        border-radius: 9px !important;
+        font-weight: 700 !important;
+    }
 
-.stTabs [data-baseweb="tab"] {{
-    color: #ffffff !important;
-    font-weight: 700;
-}}
+    .stDownloadButton button:hover,
+    .stButton button:hover {
+        background: #075FA6 !important;
+        border-color: #FFFFFF !important;
+    }
 
-.stTabs [aria-selected="true"] {{
-    color: #45e6d2 !important;
-}}
+    /* Texto secundario */
+    .texto-secundario {
+        color: #C6DCE5 !important;
+        font-size: 14px;
+        line-height: 1.7;
+    }
 
-[data-testid="stDataFrame"] {{
-    background: rgba(8, 32, 47, .95);
-    border-radius: 12px;
-}}
+    .etiqueta {
+        color: #43DBC8 !important;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+    }
 
-div[data-testid="stAlert"] {{
-    border-radius: 12px;
-}}
-
-.stDownloadButton button {{
-    background: #087f8c;
-    color: white;
-    border: none;
-    border-radius: 10px;
-    font-weight: 700;
-}}
-
-.stDownloadButton button:hover {{
-    background: #10a99e;
-    color: white;
-}}
-
-.footer {{
-    text-align: center;
-    color: #b7d0dc;
-    font-size: 11px;
-    padding: 25px;
-    border-top: 1px solid #36566a;
-    margin-top: 35px;
-}}
+    /* Separadores */
+    hr {
+        border-color: rgba(67, 219, 200, 0.25);
+    }
 </style>
 """, unsafe_allow_html=True)
 
-# ============================================================
-# 3. FUNCIONES DE LIMPIEZA
-# ============================================================
 
-def limpiar_texto(valor):
-    if pd.isna(valor):
-        return "No especificado"
-    texto = str(valor).strip()
-    texto = re.sub(r"\s+", " ", texto)
-    if texto.lower() in ["", "nan", "none", "null"]:
-        return "No especificado"
-    return texto
+# ==========================================================
+# 3. CARGA Y PREPARACIÓN DE DATOS
+# ==========================================================
 
-def normalizar_departamento(valor):
-    texto = limpiar_texto(valor)
-    if texto == "No especificado":
-        return texto
-    return texto.title()
-
-def normalizar_municipio(valor):
-    texto = limpiar_texto(valor)
-    if texto == "No especificado":
-        return texto
-    return texto.title()
-
-def normalizar_autoridad(valor):
-    texto = limpiar_texto(valor)
-    if texto == "No especificado":
-        return texto
-    return texto.upper()
-
-def normalizar_variable(valor):
-    texto = limpiar_texto(valor)
-    if texto == "No especificado":
-        return texto
-    # Conserva la nomenclatura técnica original de las variables
-    return texto.upper() if texto.upper() in [
-        "PM10", "PM2.5", "SO2", "NO2", "NO", "CO", "O3", "PST", "RUVB"
-    ] else texto
-
-def convertir_numero(serie):
-    texto = serie.astype(str).str.strip()
-    texto = texto.str.replace(",", ".", regex=False)
-    texto = texto.replace(["nan", "None", ""], np.nan)
-    return pd.to_numeric(texto, errors="coerce")
-
-# ============================================================
-# 4. CARGA DEL ARCHIVO
-# ============================================================
-
-@st.cache_data
+@st.cache_data(show_spinner="Cargando información ambiental...")
 def cargar_datos():
-    carpeta = Path(__file__).parent
-    ruta = carpeta / ARCHIVO
+    datos = pd.read_csv(ARCHIVO_URL, low_memory=False)
 
-    if not ruta.exists():
-        archivos = list(carpeta.glob("*.csv"))
-        if not archivos:
-            raise FileNotFoundError(
-                "No se encontró ningún archivo CSV en el repositorio."
-            )
-        ruta = archivos[0]
+    datos.columns = datos.columns.astype(str).str.strip()
 
-    datos = pd.read_csv(
-        ruta,
-        encoding="utf-8-sig",
-        low_memory=False
-    )
-
-    datos.columns = datos.columns.str.strip()
-
-    # Normalización de categorías
-    if "Nombre del Departamento" in datos.columns:
-        datos["Nombre del Departamento"] = (
-            datos["Nombre del Departamento"].apply(normalizar_departamento)
+    # Normalización del año
+    if "Año" in datos.columns:
+        datos["Año"] = (
+            datos["Año"].astype(str)
+            .str.replace(",", "", regex=False)
+            .str.strip()
+        )
+        datos["Año"] = pd.to_numeric(
+            datos["Año"], errors="coerce"
         )
 
-    if "Nombre del Municipio" in datos.columns:
-        datos["Nombre del Municipio"] = (
-            datos["Nombre del Municipio"].apply(normalizar_municipio)
-        )
-
-    if "Autoridad Ambiental" in datos.columns:
-        datos["Autoridad Ambiental"] = (
-            datos["Autoridad Ambiental"].apply(normalizar_autoridad)
-        )
-
-    if "Variable" in datos.columns:
-        datos["Variable"] = datos["Variable"].apply(normalizar_variable)
-
-    if "Tipo de Estación" in datos.columns:
-        datos["Tipo de Estación"] = (
-            datos["Tipo de Estación"]
-            .apply(limpiar_texto)
-            .replace({
-                "fija": "Fija",
-                "FIJA": "Fija",
-                "indicativa": "Indicativa",
-                "INDICATIVA": "Indicativa"
-            })
-        )
-
-    # Conversión de campos numéricos
-    for columna in [
-        "Año", "Promedio", "Suma", "Latitud", "Longitud",
-        "Tiempo de exposición (horas)", "Días de excedencias",
+    # Conversión de variables numéricas
+    columnas_numericas = [
+        "Promedio",
+        "Suma",
+        "No. de datos",
+        "Latitud",
+        "Longitud",
         "Excedencias limite actual",
         "Porcentaje excedencias limite actual",
-        "Representatividad Temporal",
-        "Código del Departamento", "Código del Municipio"
-    ]:
+        "Días de excedencias",
+        "Representatividad Temporal"
+    ]
+
+    for columna in columnas_numericas:
         if columna in datos.columns:
-            datos[columna] = convertir_numero(datos[columna])
+            datos[columna] = pd.to_numeric(
+                datos[columna], errors="coerce"
+            )
+
+    # Limpieza de variables de texto
+    columnas_texto = [
+        "Variable",
+        "Nombre del Departamento",
+        "Nombre del Municipio",
+        "Autoridad Ambiental",
+        "Tipo de Estación",
+        "Estación"
+    ]
+
+    for columna in columnas_texto:
+        if columna in datos.columns:
+            datos[columna] = (
+                datos[columna].astype("string").str.strip()
+            )
 
     return datos
+
 
 try:
     df = cargar_datos()
 except Exception as error:
-    st.error(f"Error al cargar los datos: {error}")
+    st.error(
+        "No fue posible cargar el CSV desde GitHub. "
+        "Verifique que el archivo esté en la rama main "
+        "y que su nombre coincida con la dirección configurada."
+    )
+    st.code(str(error))
     st.stop()
 
-# ============================================================
-# 5. VERIFICACIÓN DE COLUMNAS
-# ============================================================
+
+# ==========================================================
+# 4. VALIDACIÓN DE COLUMNAS
+# ==========================================================
 
 columnas_requeridas = [
     "Año", "Variable", "Promedio",
     "Nombre del Departamento"
 ]
 
-faltantes = [c for c in columnas_requeridas if c not in df.columns]
+faltantes = [
+    columna for columna in columnas_requeridas
+    if columna not in df.columns
+]
 
 if faltantes:
-    st.error(f"El CSV no contiene estas columnas necesarias: {faltantes}")
+    st.error(
+        "El CSV no contiene las columnas necesarias: "
+        + ", ".join(faltantes)
+    )
     st.stop()
 
-df = df.dropna(subset=["Año", "Promedio"]).copy()
+# Eliminar filas sin datos esenciales para los análisis
+df = df.dropna(
+    subset=["Año", "Variable", "Promedio"]
+).copy()
+
 df["Año"] = df["Año"].astype(int)
 
-# ============================================================
-# 6. FILTROS
-# ============================================================
+if "Tipo de Estación" in df.columns:
+    df["Tipo de Estación"] = (
+        df["Tipo de Estación"].fillna("No especificado")
+    )
+
+# ==========================================================
+# 5. FILTROS LATERALES
+# ==========================================================
 
 st.sidebar.markdown("## 🔎 Filtros de consulta")
-st.sidebar.write("Personalice los criterios para explorar la información ambiental de Colombia.")
+st.sidebar.markdown(
+    "Personalice los criterios para explorar "
+    "la información ambiental de Colombia."
+)
 
-anios = sorted(df["Año"].dropna().unique().tolist())
-variables = sorted(df["Variable"].dropna().unique().tolist())
-departamentos = sorted(df["Nombre del Departamento"].dropna().unique().tolist())
+anios_disponibles = sorted(df["Año"].dropna().unique().tolist())
 
-tipos = (
+variables_disponibles = sorted(
+    df["Variable"].dropna().unique().tolist()
+)
+
+departamentos_disponibles = sorted(
+    df["Nombre del Departamento"].dropna().unique().tolist()
+)
+
+tipos_disponibles = (
     sorted(df["Tipo de Estación"].dropna().unique().tolist())
     if "Tipo de Estación" in df.columns else []
 )
 
-autoridades = (
-    sorted(df["Autoridad Ambiental"].dropna().unique().tolist())
-    if "Autoridad Ambiental" in df.columns else []
-)
-
-sel_anios = st.sidebar.multiselect(
+anios_seleccionados = st.sidebar.multiselect(
     "Seleccione los años",
-    options=anios,
-    default=anios,
-    format_func=lambda x: str(x)
+    options=anios_disponibles,
+    default=anios_disponibles
 )
 
-sel_variables = st.sidebar.multiselect(
+variables_seleccionadas = st.sidebar.multiselect(
     "Contaminantes y variables",
-    options=variables,
-    default=variables
+    options=variables_disponibles,
+    default=[
+        variable for variable in ["PM10", "PM2.5"]
+        if variable in variables_disponibles
+    ] or variables_disponibles
 )
 
-sel_departamentos = st.sidebar.multiselect(
+departamentos_seleccionados = st.sidebar.multiselect(
     "Departamentos",
-    options=departamentos,
-    default=departamentos
+    options=departamentos_disponibles,
+    default=departamentos_disponibles
 )
 
-sel_tipos = st.sidebar.multiselect(
-    "Tipo de estación",
-    options=tipos,
-    default=tipos
-) if tipos else []
+tipos_seleccionados = []
 
-sel_autoridades = st.sidebar.multiselect(
-    "Autoridad ambiental",
-    options=autoridades,
-    default=autoridades
-) if autoridades else []
+if tipos_disponibles:
+    tipos_seleccionados = st.sidebar.multiselect(
+        "Tipo de estación",
+        options=tipos_disponibles,
+        default=tipos_disponibles
+    )
 
-# Aplicación de filtros
+# ==========================================================
+# 6. APLICACIÓN DE FILTROS
+# ==========================================================
+
 datos = df.copy()
 
-if sel_anios:
-    datos = datos[datos["Año"].isin(sel_anios)]
-else:
-    datos = datos.iloc[0:0]
-
-if sel_variables:
-    datos = datos[datos["Variable"].isin(sel_variables)]
-else:
-    datos = datos.iloc[0:0]
-
-if sel_departamentos:
+if anios_seleccionados:
     datos = datos[
-        datos["Nombre del Departamento"].isin(sel_departamentos)
+        datos["Año"].isin(anios_seleccionados)
+    ]
+
+if variables_seleccionadas:
+    datos = datos[
+        datos["Variable"].isin(variables_seleccionadas)
     ]
 else:
     datos = datos.iloc[0:0]
 
-if sel_tipos and "Tipo de Estación" in datos.columns:
-    datos = datos[datos["Tipo de Estación"].isin(sel_tipos)]
-
-if sel_autoridades and "Autoridad Ambiental" in datos.columns:
-    datos = datos[datos["Autoridad Ambiental"].isin(sel_autoridades)]
-
-# ============================================================
-# 7. CONFIGURACIÓN DE GRÁFICOS
-# ============================================================
-
-def configurar_grafico(fig, altura=430):
-    fig.update_layout(
-        template="plotly_dark",
-        height=altura,
-        paper_bgcolor="rgba(5,20,32,0.20)",
-        plot_bgcolor="rgba(5,20,32,0.25)",
-        font=dict(
-            family="Inter, Arial",
-            color="#FFFFFF",
-            size=12
-        ),
-        title_font=dict(color="#FFFFFF", size=18),
-        legend=dict(
-            font=dict(color="#FFFFFF"),
-            bgcolor="rgba(4,22,35,0.65)"
-        ),
-        margin=dict(l=25, r=25, t=60, b=45),
-        hoverlabel=dict(
-            bgcolor="#102d40",
-            font_color="white"
+if departamentos_seleccionados:
+    datos = datos[
+        datos["Nombre del Departamento"].isin(
+            departamentos_seleccionados
         )
-    )
+    ]
+else:
+    datos = datos.iloc[0:0]
 
-    fig.update_xaxes(
-        color="#FFFFFF",
-        title_font=dict(color="#FFFFFF"),
-        tickfont=dict(color="#FFFFFF"),
-        gridcolor="rgba(210,235,245,0.15)",
-        zerolinecolor="rgba(255,255,255,0.2)"
-    )
+if tipos_disponibles:
+    if tipos_seleccionados:
+        datos = datos[
+            datos["Tipo de Estación"].isin(tipos_seleccionados)
+        ]
+    else:
+        datos = datos.iloc[0:0]
 
-    fig.update_yaxes(
-        color="#FFFFFF",
-        title_font=dict(color="#FFFFFF"),
-        tickfont=dict(color="#FFFFFF"),
-        gridcolor="rgba(210,235,245,0.15)",
-        zerolinecolor="rgba(255,255,255,0.2)"
-    )
-
-    return fig
-
-# ============================================================
-# 8. ENCABEZADO
-# ============================================================
+# ==========================================================
+# 7. ENCABEZADO
+# ==========================================================
 
 st.markdown("""
-<div class="hero">
-    <div class="hero-kicker">OBSERVATORIO AMBIENTAL · COLOMBIA</div>
-    <h1>🌎 Calidad del Aire en Colombia</h1>
-    <p>
-    Dashboard interactivo para explorar indicadores de contaminación
-    atmosférica, comparar variables ambientales y consultar patrones
-    temporales y territoriales a partir de registros de monitoreo.
+<div style="
+    background: linear-gradient(120deg,
+    rgba(8,32,48,0.96), rgba(12,65,78,0.92));
+    border: 1px solid rgba(67,219,200,0.40);
+    border-radius: 20px;
+    padding: 30px;
+    margin-bottom: 25px;
+">
+    <div class="etiqueta">
+        OBSERVATORIO AMBIENTAL · COLOMBIA
+    </div>
+    <h1 style="
+        color: #FFFFFF;
+        font-size: 36px;
+        margin-top: 18px;
+        margin-bottom: 12px;
+    ">
+        🌎 Calidad del Aire en Colombia
+    </h1>
+    <p class="texto-secundario">
+        Dashboard interactivo para explorar indicadores de
+        contaminación atmosférica, comparar variables ambientales
+        y consultar patrones temporales y territoriales a partir
+        de registros de monitoreo.
     </p>
 </div>
 """, unsafe_allow_html=True)
 
-# ============================================================
-# 9. INDICADORES GENERALES
-# ============================================================
 
-st.markdown('<div class="section-title">📊 Indicadores generales</div>',
-            unsafe_allow_html=True)
+# ==========================================================
+# 8. INDICADORES GENERALES
+# ==========================================================
+
+st.markdown("## 📊 Indicadores generales")
 
 if datos.empty:
-    st.warning("No existen registros para los filtros seleccionados.")
+    st.warning(
+        "No hay registros disponibles para los filtros seleccionados. "
+        "Modifique los criterios de consulta."
+    )
     st.stop()
 
-registros = len(datos)
-cantidad_anios = datos["Año"].nunique()
-cantidad_variables = datos["Variable"].nunique()
-promedio_general = datos["Promedio"].mean()
+total_registros = len(datos)
+total_anios = datos["Año"].nunique()
+total_variables = datos["Variable"].nunique()
+concentracion_media = datos["Promedio"].mean()
 
-k1, k2, k3, k4 = st.columns(4)
+col1, col2, col3, col4 = st.columns(4)
 
-with k1:
-    st.markdown(f"""
-    <div class="kpi">
-    <div class="kpi-label">Registros analizados</div>
-    <div class="kpi-value">{registros:,}</div>
-    </div>
-    """, unsafe_allow_html=True)
+with col1:
+    st.metric(
+        "Registros analizados",
+        f"{total_registros:,}"
+    )
 
-with k2:
-    st.markdown(f"""
-    <div class="kpi">
-    <div class="kpi-label">Años consultados</div>
-    <div class="kpi-value">{cantidad_anios}</div>
-    </div>
-    """, unsafe_allow_html=True)
+with col2:
+    st.metric(
+        "Años consultados",
+        total_anios
+    )
 
-with k3:
-    st.markdown(f"""
-    <div class="kpi">
-    <div class="kpi-label">Variables ambientales</div>
-    <div class="kpi-value">{cantidad_variables}</div>
-    </div>
-    """, unsafe_allow_html=True)
+with col3:
+    st.metric(
+        "Variables ambientales",
+        total_variables
+    )
 
-with k4:
-    st.markdown(f"""
-    <div class="kpi">
-    <div class="kpi-label">Concentración promedio</div>
-    <div class="kpi-value">{promedio_general:.2f}</div>
-    </div>
-    """, unsafe_allow_html=True)
+with col4:
+    st.metric(
+        "Concentración promedio",
+        f"{concentracion_media:.2f}"
+    )
 
 st.caption(
-    "La concentración promedio corresponde a la media de los registros "
-    "incluidos en los filtros seleccionados. Las unidades dependen de "
-    "cada variable ambiental."
+    "La concentración promedio corresponde a la media de los "
+    "registros incluidos en los filtros seleccionados. "
+    "Las unidades dependen de la variable ambiental."
 )
 
-# ============================================================
-# 10. PESTAÑAS DEL DASHBOARD
-# ============================================================
+st.markdown("---")
+
+
+# ==========================================================
+# 9. FUNCIÓN DE ESTILO PARA TODAS LAS GRÁFICAS
+# ==========================================================
+
+def aplicar_estilo_grafica(fig, altura=430):
+
+    fig.update_layout(
+        template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        height=altura,
+        font=dict(
+            family="Arial",
+            size=12,
+            color="#FFFFFF"
+        ),
+        title_font=dict(
+            family="Arial",
+            size=19,
+            color="#FFFFFF"
+        ),
+        xaxis=dict(
+            color="#FFFFFF",
+            tickfont=dict(color="#FFFFFF", size=11),
+            title_font=dict(color="#FFFFFF", size=13),
+            gridcolor="rgba(255,255,255,0.13)",
+            linecolor="rgba(255,255,255,0.35)",
+            zerolinecolor="rgba(255,255,255,0.25)"
+        ),
+        yaxis=dict(
+            color="#FFFFFF",
+            tickfont=dict(color="#FFFFFF", size=11),
+            title_font=dict(color="#FFFFFF", size=13),
+            gridcolor="rgba(255,255,255,0.13)",
+            linecolor="rgba(255,255,255,0.35)",
+            zerolinecolor="rgba(255,255,255,0.25)"
+        ),
+        legend=dict(
+            font=dict(color="#FFFFFF", size=11),
+            bgcolor="rgba(8,32,48,0.65)",
+            bordercolor="rgba(67,219,200,0.25)"
+        ),
+        hoverlabel=dict(
+            bgcolor="#0B2939",
+            font=dict(color="#FFFFFF", size=12),
+            bordercolor="#43DBC8"
+        ),
+        margin=dict(l=45, r=25, t=55, b=45)
+    )
+
+    fig.update_annotations(
+        font=dict(color="#FFFFFF")
+    )
+
+    return fig
+
+
+# ==========================================================
+# 10. PESTAÑAS DE ANÁLISIS
+# ==========================================================
 
 tab1, tab2, tab3, tab4, tab5 = st.tabs([
     "📈 Tendencias",
@@ -546,77 +550,181 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs([
     "📋 Registros"
 ])
 
-# ------------------------------------------------------------
-# PESTAÑA 1: TENDENCIAS
-# ------------------------------------------------------------
+
+# ==========================================================
+# PESTAÑA 1. EVOLUCIÓN ANUAL
+# ==========================================================
 
 with tab1:
+
     st.markdown("### Evolución anual de las concentraciones")
 
-    anual = (
+    evolucion = (
         datos.groupby(["Año", "Variable"], as_index=False)
         .agg(
             Concentracion=("Promedio", "mean"),
-            Registros=("Promedio", "count")
+            Cantidad_registros=("Promedio", "count")
         )
     )
 
-    if not anual.empty:
+    if not evolucion.empty:
         fig = px.line(
-            anual,
+            evolucion,
             x="Año",
             y="Concentracion",
             color="Variable",
             markers=True,
-            hover_data=["Registros"],
+            color_discrete_sequence=[
+                "#0878D1", "#72C7FF", "#43DBC8",
+                "#F4B942", "#E879F9", "#F97373"
+            ],
+            hover_data={
+                "Año": True,
+                "Variable": True,
+                "Concentracion": ":.2f",
+                "Cantidad_registros": True
+            },
             labels={
                 "Año": "Año",
                 "Concentracion": "Concentración promedio",
                 "Variable": "Contaminante"
             }
         )
-        fig.update_traces(line=dict(width=3), marker=dict(size=7))
-        st.plotly_chart(configurar_grafico(fig), use_container_width=True)
+
+        fig.update_traces(
+            line=dict(width=3),
+            marker=dict(size=7)
+        )
+
+        fig.update_layout(
+            title="Evolución anual de las concentraciones",
+            xaxis_title="Año",
+            yaxis_title="Concentración promedio (según unidad)",
+            hovermode="x unified"
+        )
+
+        fig = aplicar_estilo_grafica(fig, 430)
+        st.plotly_chart(fig, use_container_width=True)
 
     st.markdown("### Cantidad de registros por año")
 
-    por_anio = (
+    registros_anuales = (
         datos.groupby("Año")
         .size()
         .reset_index(name="Registros")
-        .sort_values("Año")
     )
 
     fig = px.bar(
-        por_anio,
+        registros_anuales,
         x="Año",
         y="Registros",
         text="Registros",
-        labels={"Registros": "Cantidad de registros"}
+        color_discrete_sequence=[AZUL],
+        labels={
+            "Año": "Año",
+            "Registros": "Cantidad de registros"
+        }
     )
-    fig.update_traces(
-        marker_color="#16A6D1",
-        textfont_color="white"
-    )
-    st.plotly_chart(configurar_grafico(fig, 350), use_container_width=True)
 
-# ------------------------------------------------------------
-# PESTAÑA 2: COMPARACIONES
-# ------------------------------------------------------------
+    fig.update_traces(
+        textposition="outside",
+        textfont=dict(color="#FFFFFF")
+    )
+
+    fig.update_layout(
+        title="Distribución de registros por año",
+        showlegend=False
+    )
+
+    fig = aplicar_estilo_grafica(fig, 380)
+    st.plotly_chart(fig, use_container_width=True)
+
+
+# ==========================================================
+# PESTAÑA 2. COMPARACIÓN DE VARIABLES
+# ==========================================================
 
 with tab2:
-    st.markdown("### Comparación entre variables ambientales")
 
-    resumen = (
-        datos.groupby("Variable")["Promedio"]
-        .agg(["count", "mean", "median", "std", "min", "max"])
-        .reset_index()
+    st.markdown("### Comparación de contaminantes")
+
+    comparacion = (
+        datos.groupby("Variable", as_index=False)
+        .agg(
+            Registros=("Promedio", "count"),
+            Concentracion_media=("Promedio", "mean"),
+            Mediana=("Promedio", "median"),
+            Maximo=("Promedio", "max")
+        )
+        .sort_values("Registros", ascending=False)
     )
 
-    resumen.columns = [
-        "Variable", "Cantidad de registros", "Media",
-        "Mediana", "Desviación estándar", "Mínimo", "Máximo"
-    ]
+    col1, col2 = st.columns(2)
+
+    with col1:
+        fig = px.bar(
+            comparacion,
+            x="Variable",
+            y="Registros",
+            text="Registros",
+            color="Variable",
+            color_discrete_sequence=[
+                "#0878D1", "#43DBC8", "#F4B942",
+                "#E879F9", "#72C7FF", "#F97373"
+            ],
+            labels={
+                "Variable": "Contaminante",
+                "Registros": "Cantidad de registros"
+            }
+        )
+
+        fig.update_traces(
+            textposition="outside",
+            textfont=dict(color="#FFFFFF")
+        )
+
+        fig.update_layout(
+            title="Cantidad de registros por variable",
+            showlegend=False
+        )
+
+        fig = aplicar_estilo_grafica(fig, 400)
+        st.plotly_chart(fig, use_container_width=True)
+
+    with col2:
+        fig = px.box(
+            datos,
+            x="Variable",
+            y="Promedio",
+            color="Variable",
+            points="outliers",
+            color_discrete_sequence=[
+                "#0878D1", "#43DBC8", "#F4B942",
+                "#E879F9", "#72C7FF", "#F97373"
+            ],
+            labels={
+                "Variable": "Contaminante",
+                "Promedio": "Concentración promedio"
+            }
+        )
+
+        fig.update_layout(
+            title="Distribución de las concentraciones",
+            showlegend=False
+        )
+
+        fig = aplicar_estilo_grafica(fig, 400)
+        st.plotly_chart(fig, use_container_width=True)
+
+    st.markdown("### Resumen estadístico por variable")
+
+    resumen = comparacion.rename(columns={
+        "Variable": "Contaminante",
+        "Registros": "Cantidad de registros",
+        "Concentracion_media": "Concentración media",
+        "Mediana": "Mediana",
+        "Maximo": "Valor máximo"
+    })
 
     st.dataframe(
         resumen.round(2),
@@ -624,211 +732,317 @@ with tab2:
         hide_index=True
     )
 
-    fig = px.box(
-        datos,
-        x="Variable",
-        y="Promedio",
-        color="Variable",
-        points="outliers",
-        labels={
-            "Variable": "Variable ambiental",
-            "Promedio": "Concentración promedio"
-        }
-    )
-    st.plotly_chart(configurar_grafico(fig, 450), use_container_width=True)
 
-    st.markdown("### Distribución de registros por variable")
+# ==========================================================
+# PESTAÑA 3. ANÁLISIS TERRITORIAL
+# ==========================================================
 
-    conteo = (
-        datos["Variable"].value_counts()
-        .rename_axis("Variable")
-        .reset_index(name="Cantidad")
+with tab3:
+
+    st.markdown("### Registros por departamento")
+
+    distribucion = (
+        datos.groupby("Nombre del Departamento")
+        .size()
+        .reset_index(name="Registros")
+        .sort_values("Registros", ascending=False)
     )
 
     fig = px.bar(
-        conteo,
-        x="Variable",
-        y="Cantidad",
-        color="Variable",
-        text="Cantidad"
+        distribucion.head(20).sort_values("Registros"),
+        x="Registros",
+        y="Nombre del Departamento",
+        orientation="h",
+        text="Registros",
+        color_discrete_sequence=[AZUL],
+        labels={
+            "Registros": "Cantidad de registros",
+            "Nombre del Departamento": "Departamento"
+        }
     )
-    fig.update_traces(textfont_color="white")
-    st.plotly_chart(configurar_grafico(fig, 380), use_container_width=True)
 
-# ------------------------------------------------------------
-# PESTAÑA 3: TERRITORIO
-# ------------------------------------------------------------
+    fig.update_traces(
+        textposition="outside",
+        textfont=dict(color="#FFFFFF")
+    )
 
-with tab3:
-    st.markdown("### Registros por departamento")
+    fig.update_layout(
+        title="Registros por departamento",
+        showlegend=False
+    )
 
-    if "Nombre del Departamento" in datos.columns:
-        distribucion = (
-            datos.groupby("Nombre del Departamento")
-            .size()
-            .reset_index(name="Registros")
-            .sort_values("Registros", ascending=True)
-        )
+    fig = aplicar_estilo_grafica(fig, 600)
+    st.plotly_chart(fig, use_container_width=True)
 
-        fig = px.bar(
-            distribucion.tail(20),
-            x="Registros",
-            y="Nombre del Departamento",
-            orientation="h",
-            text="Registros",
-            labels={
-                "Registros": "Cantidad de registros",
-                "Nombre del Departamento": "Departamento"
-            }
-        )
-        fig.update_traces(
-            marker_color="#087BC1",
-            textfont_color="white"
-        )
-        st.plotly_chart(configurar_grafico(fig, 550), use_container_width=True)
+    if "Latitud" in datos.columns and "Longitud" in datos.columns:
 
-    st.markdown("### Ubicación de los registros de monitoreo")
+        st.markdown("### Ubicación geográfica de los registros")
 
-    if {"Latitud", "Longitud"}.issubset(datos.columns):
-        puntos = datos.dropna(subset=["Latitud", "Longitud"]).copy()
+        puntos = datos.dropna(
+            subset=["Latitud", "Longitud"]
+        ).copy()
 
         puntos = puntos[
-            puntos["Latitud"].between(-5, 15)
-            & puntos["Longitud"].between(-82, -65)
+            puntos["Latitud"].between(-5, 14)
+            & puntos["Longitud"].between(-83, -65)
         ]
 
         if not puntos.empty:
-            fig = px.scatter_mapbox(
+
+            columnas_hover = [
+                columna for columna in [
+                    "Estación",
+                    "Nombre del Departamento",
+                    "Nombre del Municipio",
+                    "Variable",
+                    "Promedio",
+                    "Año"
+                ]
+                if columna in puntos.columns
+            ]
+
+            mapa = px.scatter_geo(
                 puntos,
                 lat="Latitud",
                 lon="Longitud",
                 color="Variable",
-                hover_name="Estación" if "Estación" in puntos.columns else None,
-                hover_data=["Año", "Promedio"],
-                zoom=4,
-                height=520
+                hover_name=(
+                    "Estación" if "Estación" in puntos.columns
+                    else None
+                ),
+                hover_data=columnas_hover,
+                color_discrete_sequence=[
+                    "#43DBC8", "#0878D1", "#F4B942",
+                    "#E879F9", "#72C7FF"
+                ],
+                projection="natural earth",
+                scope="south america",
+                labels={
+                    "Latitud": "Latitud",
+                    "Longitud": "Longitud",
+                    "Variable": "Variable ambiental"
+                }
             )
-            fig.update_layout(
-                mapbox_style="carto-darkmatter",
-                mapbox_center={"lat": 4.5, "lon": -73.5}
-            )
-            st.plotly_chart(fig, use_container_width=True)
-        else:
-            st.info("No hay coordenadas válidas para mostrar en el mapa.")
-    else:
-        st.info("El archivo no contiene columnas de coordenadas.")
 
-# ------------------------------------------------------------
-# PESTAÑA 4: ESTACIONES
-# ------------------------------------------------------------
+            mapa.update_geos(
+                center=dict(lat=4.5, lon=-73.5),
+                lataxis_range=[-5, 14],
+                lonaxis_range=[-83, -65],
+                showland=True,
+                landcolor="#163B4B",
+                showocean=True,
+                oceancolor="#071C2B",
+                showcountries=True,
+                countrycolor="#FFFFFF",
+                showcoastlines=True,
+                coastlinecolor="#72C7FF"
+            )
+
+            mapa.update_layout(
+                title="Distribución geográfica de estaciones",
+                geo=dict(bgcolor="rgba(0,0,0,0)")
+            )
+
+            mapa = aplicar_estilo_grafica(mapa, 550)
+            st.plotly_chart(mapa, use_container_width=True)
+
+            st.caption(
+                "Se representan los registros que cuentan con "
+                "coordenadas geográficas válidas. Varios registros "
+                "pueden corresponder a una misma estación."
+            )
+
+        else:
+            st.info(
+                "No hay coordenadas válidas para los filtros actuales."
+            )
+
+
+# ==========================================================
+# PESTAÑA 4. ESTACIONES DE MONITOREO
+# ==========================================================
 
 with tab4:
+
     st.markdown("### Distribución por tipo de estación")
 
     if "Tipo de Estación" in datos.columns:
+
         estaciones = (
             datos["Tipo de Estación"]
+            .fillna("No especificado")
             .value_counts()
             .reset_index()
         )
-        estaciones.columns = ["Tipo de Estación", "Cantidad"]
+
+        estaciones.columns = ["Tipo de estación", "Cantidad"]
 
         fig = px.pie(
             estaciones,
-            names="Tipo de Estación",
+            names="Tipo de estación",
             values="Cantidad",
-            hole=0.48
+            hole=0.55,
+            color_discrete_sequence=[
+                "#0878D1", "#43DBC8", "#F4B942"
+            ]
         )
-        st.plotly_chart(configurar_grafico(fig, 400), use_container_width=True)
 
-    st.markdown("### Registros por autoridad ambiental")
+        fig.update_traces(
+            textposition="inside",
+            textinfo="percent+label",
+            textfont=dict(color="#FFFFFF", size=12)
+        )
+
+        fig.update_layout(
+            title="Participación por tipo de estación",
+            showlegend=True
+        )
+
+        fig = aplicar_estilo_grafica(fig, 420)
+        st.plotly_chart(fig, use_container_width=True)
 
     if "Autoridad Ambiental" in datos.columns:
+
+        st.markdown("### Registros por autoridad ambiental")
+
         autoridad = (
-            datos["Autoridad Ambiental"]
-            .value_counts()
-            .head(20)
-            .reset_index()
+            datos.groupby("Autoridad Ambiental")
+            .size()
+            .reset_index(name="Registros")
+            .sort_values("Registros", ascending=False)
         )
-        autoridad.columns = ["Autoridad ambiental", "Registros"]
-        autoridad = autoridad.sort_values("Registros")
 
         fig = px.bar(
-            autoridad,
+            autoridad.head(20).sort_values("Registros"),
             x="Registros",
-            y="Autoridad ambiental",
+            y="Autoridad Ambiental",
             orientation="h",
-            text="Registros"
+            text="Registros",
+            color_discrete_sequence=[AZUL],
+            labels={
+                "Registros": "Cantidad de registros",
+                "Autoridad Ambiental": "Autoridad ambiental"
+            }
         )
-        fig.update_traces(
-            marker_color="#079CBA",
-            textfont_color="white"
-        )
-        st.plotly_chart(configurar_grafico(fig, 500), use_container_width=True)
 
-# ------------------------------------------------------------
-# PESTAÑA 5: REGISTROS
-# ------------------------------------------------------------
+        fig.update_traces(
+            textposition="outside",
+            textfont=dict(color="#FFFFFF")
+        )
+
+        fig.update_layout(
+            title="Registros por autoridad ambiental",
+            showlegend=False
+        )
+
+        fig = aplicar_estilo_grafica(fig, 570)
+        st.plotly_chart(fig, use_container_width=True)
+
+
+# ==========================================================
+# PESTAÑA 5. CONSULTA Y DESCARGA DE REGISTROS
+# ==========================================================
 
 with tab5:
+
     st.markdown("### Consulta de registros")
 
     columnas_mostrar = [
-        "Año", "Variable", "Promedio", "Unidades",
-        "Nombre del Departamento", "Nombre del Municipio",
-        "Estación", "Tipo de Estación", "Autoridad Ambiental"
+        columna for columna in [
+            "Año",
+            "Variable",
+            "Promedio",
+            "Unidades",
+            "Nombre del Departamento",
+            "Nombre del Municipio",
+            "Estación",
+            "Autoridad Ambiental",
+            "Tipo de Estación",
+            "Latitud",
+            "Longitud"
+        ]
+        if columna in datos.columns
     ]
 
-    columnas_mostrar = [
-        c for c in columnas_mostrar if c in datos.columns
-    ]
+    tabla = datos[columnas_mostrar].sort_values(
+        ["Año", "Variable"]
+    )
 
-    tabla = datos[columnas_mostrar].copy()
+    st.write(
+        f"Se encontraron **{len(tabla):,} registros** "
+        "con los criterios seleccionados."
+    )
 
     st.dataframe(
-        tabla.sort_values(["Año", "Variable"]),
+        tabla,
         use_container_width=True,
         hide_index=True
     )
 
+    archivo_csv = tabla.to_csv(
+        index=False,
+        encoding="utf-8-sig"
+    )
+
     st.download_button(
         label="⬇️ Descargar datos filtrados en CSV",
-        data=datos.to_csv(index=False).encode("utf-8-sig"),
+        data=archivo_csv,
         file_name="datos_calidad_aire_filtrados.csv",
         mime="text/csv"
     )
 
-# ============================================================
+
+# ==========================================================
 # 11. ALCANCE E INTERPRETACIÓN
-# ============================================================
+# ==========================================================
 
 st.markdown("---")
 
-with st.expander("ℹ️ Alcance e interpretación del dashboard"):
+with st.expander(
+    "ℹ️ Alcance e interpretación del dashboard",
+    expanded=False
+):
+
     st.markdown("""
     Esta herramienta facilita la exploración de registros mediante
     filtros temporales, territoriales y por variable ambiental.
-
     Las gráficas permiten identificar tendencias, diferencias entre
     variables y distribución de los registros de monitoreo.
-
-    **Consideraciones para la interpretación:**
-
-    - La cantidad de registros por departamento o contaminante no
-      equivale necesariamente a una mayor contaminación.
-    - Las concentraciones de variables diferentes deben interpretarse
-      considerando sus unidades y criterios de medición.
-    - Los resultados dependen de los filtros seleccionados y de la
-      disponibilidad de información en el conjunto de datos.
-    - Este dashboard tiene fines académicos y de exploración de datos.
     """)
 
+    st.info(
+        "La cantidad de registros por departamento o contaminante "
+        "no equivale necesariamente a una mayor contaminación. "
+        "Las concentraciones de variables diferentes deben "
+        "interpretarse considerando sus unidades y criterios de medición."
+    )
+
+# ==========================================================
+# 12. PIE DE PÁGINA
+# ==========================================================
+
+st.markdown("---")
+
 st.markdown("""
-<div class="footer">
-PROYECTO ACADÉMICO · ANÁLISIS DE DATOS DE CALIDAD DEL AIRE EN COLOMBIA
-<br>
-Exploración de información ambiental · 2011–2025
+<div style="
+    text-align: center;
+    padding: 18px;
+    color: #B8D4DF;
+">
+    <div style="
+        color: #43DBC8;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 2px;
+    ">
+        PROYECTO ACADÉMICO
+    </div>
+    <p style="color: #FFFFFF; margin-top: 8px;">
+        Análisis de datos de calidad del aire en Colombia
+    </p>
+    <p style="font-size: 12px; color: #B8D4DF;">
+        Dashboard interactivo desarrollado con Python,
+        Streamlit y Plotly.
+    </p>
 </div>
 """, unsafe_allow_html=True)
-
-
