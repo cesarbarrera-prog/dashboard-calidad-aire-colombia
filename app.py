@@ -1,3 +1,9 @@
+import streamlit as st
+import pandas as pd
+import plotly.express as px
+import numpy as np
+import re
+from pathlib import Path
 @st.cache_data
 def cargar_datos():
     ruta=Path(__file__).parent/ARCHIVO
